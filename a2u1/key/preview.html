@@ -76,9 +76,9 @@ img { display: block }
   padding:12px 16px;border-radius:999px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3);opacity:.94}
 #totop{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;background:#fff;color:#1C2541;border:none;border-radius:999px;
   font:800 16px system-ui;padding:11px 14px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.pa{border-bottom:3px dotted #C8102E;cursor:pointer;border-radius:6px;padding:0 3px}.pa.play{background:#FFE7A0}i.pk{font-style:normal;margin-left:8px;cursor:pointer;border:none}</style><style>.tvc{font-family:Nunito,'Noto Sans SC','Microsoft YaHei',sans-serif;max-width:1100px;margin:22px auto;background:#14182A;color:#F2EFE6;border-radius:22px;padding:22px 24px;box-shadow:0 4px 18px rgba(0,0,0,.18)}
+.pa{border-bottom:3px dotted #C8102E;cursor:pointer;border-radius:6px;padding:0 3px}.pa.play{background:#FFE7A0}i.pk{font-style:normal;margin-left:8px;cursor:pointer;border:none}</style><style>.tvc{font-family:Nunito,'Segoe UI','Noto Sans SC','Microsoft YaHei',sans-serif;max-width:1100px;margin:22px auto;background:#14182A;color:#F2EFE6;border-radius:22px;padding:22px 24px;box-shadow:0 4px 18px rgba(0,0,0,.18)}
 .tvc .tvh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}.tvc .tvb{background:#FFCC00;color:#14182A;font-weight:900;border-radius:999px;padding:4px 14px;font-size:15px}
-.tvc h3{font:900 26px Nunito,'Noto Sans SC',sans-serif;margin:0}.tvc h3 mark{background:#FFCC00;color:#14182A;border-radius:6px;padding:0 6px}
+.tvc h3{font:900 26px Nunito,'Segoe UI','Noto Sans SC',sans-serif;margin:0}.tvc h3 mark{background:#FFCC00;color:#14182A;border-radius:6px;padding:0 6px}
 .tvc .tvm{color:#C9C3AE;font-size:15px;margin:6px 0 12px}.tvc .tvg{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px}
 .tvc video{width:100%;border-radius:12px;background:#000;display:block}.tvc .sub{min-height:86px;background:#000;border-radius:0 0 12px 12px;margin-top:-4px;padding:10px 14px;text-align:center}
 .tvc .sub .se{font-size:20px;font-weight:800;color:#fff}.tvc .sub .sz{font-size:16px;color:#FFE7A3;margin-top:2px}
@@ -699,17 +699,33 @@ var ON=true,ABBR=/^(TV|TVs|UK|USA|OK|DJ|BBC|CD|CDs|DVD|DVDs|PC|UAE|NYC|PE|CEO|AT
 var BLK='p,div,td,th,li,h1,h2,h3,h4,span';
 function clean(t){return t.replace(/\/[^\/]{1,40}\//g,' ').replace(/[⺀-鿿　-〿＀-￯【】（）「」《》]+/g,' . ').replace(/[→←↔▾▸•★☆✓✔✗🔊]/g,' ')
  .replace(/\s*\.\s*(\.\s*)+/g,'. ').replace(/\s+/g,' ').replace(/^[\s.,;:]+|[\s.,;:]+$/g,'')}
-function mark(root){var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),n,seen=new Set();
- while(n=w.nextNode()){if(!/[A-Za-z]{2,}/.test(n.nodeValue))continue;var e=n.parentElement;if(!e||e.closest('.anspanel,.ansbtn,.rvbtn,.top'))continue;
-  var b=e.closest('p,td,th,li,h1,h2,h3,h4')||e.closest('div')||e;if(seen.has(b))continue;
-  var t=clean(b.innerText||'');if(!/[A-Za-z]{2,}/.test(t)||t.length>400)continue;
+/* 2026-12-20: one 🔊 = one line; a line with more than two sentences gets one 🔊 per sentence */
+var SE=/([.?!…]['’”"]?)\s+(?=[A-Z‘“]|\d{1,2}\s+[A-Z])/g,AB=/(?:^|\s)(?:Mr|Mrs|Ms|Dr|St|[A-Z])\.$/;
+function cuts(x){var r=[],m;SE.lastIndex=0;while(m=SE.exec(x)){if(!AB.test(x.slice(0,m.index+m[1].length)))r.push(m.index+m[0].length)}return r}
+function parts(b){if(b.querySelector('p,div,table,li,img,button,input,select,video,svg'))return null;
+ var h=b;while(h.childNodes.length===1&&h.firstElementChild)h=h.firstElementChild;
+ if(/flex|grid/.test(getComputedStyle(h).display))return null;
+ var tx=function(a){return a.map(function(c){return c.textContent}).join('')},ls=[[]],br=[null];
+ [].slice.call(h.childNodes).forEach(function(c){if(c.nodeName==='BR'){ls.push([]);br.push(c)}else ls[ls.length-1].push(c)});
+ for(var i=ls.length-1;i>0;i--){var p=tx(ls[i-1]).trim(),q=tx(ls[i]).trim();if(/[a-z,]$/.test(p)&&/^[a-z]/.test(q)){ls[i-1]=ls[i-1].concat([br[i]],ls[i]);ls.splice(i,1);br.splice(i,1)}}
+ var out=[];ls.forEach(function(a){if(cuts(tx(a)).length<2){out.push(a);return}
+  var cur=[];a.forEach(function(c){if(c.nodeType!==3){cur.push(c);return}
+   var k=cuts(c.nodeValue),off=0;k.forEach(function(x){var rest=c.splitText(x-off);off=x;cur.push(c);out.push(cur);cur=[];c=rest});cur.push(c)});out.push(cur)});
+ out=out.filter(function(a){return /[A-Za-z]{2,}/.test(tx(a))});if(!out.length||(out.length<2&&ls.length<2))return null;
+ return out.map(function(a){var w=document.createElement('span');a[0].parentNode.insertBefore(w,a[0]);a.forEach(function(c){w.appendChild(c)});if(w.nextSibling&&w.nextSibling.nodeName!=='BR')w.parentNode.insertBefore(document.createTextNode(' '),w.nextSibling);return w})}
+function speak1(b){var t=clean(b.innerText||'');if(!/[A-Za-z]{2,}/.test(t)||t.length>400)return;
   var ws=t.replace(/[^A-Za-z' ]/g,' ').trim().split(/\s+/).filter(function(x){return x.length>1&&!/^(sent|phr|adj|adv|conj|det|pron|prep|num|int|aux|modal|v|n|vt|vi|pl)$/i.test(x)});
-  if(!ws.length)continue;
-  if(t===t.toUpperCase()&&/[A-Z]{3,}/.test(t)&&!t.split(/\s+/).every(function(x){return ABBR.test(x.replace(/[^A-Za-z]/g,''))}))continue;   /* all-caps eyebrow labels (not TV / USA / OK …) */
+  if(!ws.length)return;
+  if(t===t.toUpperCase()&&/[A-Z]{3,}/.test(t)&&!t.split(/\s+/).every(function(x){return ABBR.test(x.replace(/[^A-Za-z]/g,''))}))return;   /* all-caps eyebrow labels (not TV / USA / OK …) */
   var raw=b.innerText||'',cjk=(raw.match(/[\u4e00-\u9fff]/g)||[]).length,lat=(raw.match(/[A-Za-z]/g)||[]).length;
-  if(cjk*2>lat)continue;                                          /* Chinese line with a stray English word */
-  var bs=b.getAttribute('style')||'';if(/border-radius/.test(bs)&&/padding/.test(bs)&&raw.trim().length<32)continue;   /* tag pills */
-  if(/^(课本|语法练习|书后语法|课堂活动|Unit Test|Extra Practice|Revision|Extension|课本复习页|课本开篇)[^A-Za-z]{0,3}[·\s]/.test(raw.trim()))continue;seen.add(b);b.classList.add('en');b.dataset.say=t;var ic=document.createElement('i');ic.className='spk';ic.textContent='🔊';b.appendChild(ic)}}
+  if(cjk*2>lat)return;                                          /* Chinese line with a stray English word */
+  b.classList.add('en');b.dataset.say=t;var ic=document.createElement('i');ic.className='spk';ic.textContent='🔊';b.appendChild(ic)}
+function mark(root){var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),n,seen=new Set(),bl=[];
+ while(n=w.nextNode()){if(!/[A-Za-z]{2,}/.test(n.nodeValue))continue;var e=n.parentElement;if(!e||e.closest('.anspanel,.ansbtn,.rvbtn,.top')||e.closest('.en'))continue;
+  var b=e.closest('p,td,th,li,h1,h2,h3,h4')||e.closest('div')||e;if(!seen.has(b)){seen.add(b);bl.push(b)}}
+ bl.forEach(function(b){var raw=b.innerText||'',bs=b.getAttribute('style')||'';if(/border-radius/.test(bs)&&/padding/.test(bs)&&raw.trim().length<32)return;   /* tag pills */
+  if(/^(课本|语法练习|书后语法|课堂活动|Unit Test|Extra Practice|Revision|Extension|课本复习页|课本开篇)[^A-Za-z]{0,3}[·\s]/.test(raw.trim()))return;
+  (parts(b)||[b]).forEach(speak1)})}
 document.querySelectorAll('.pages section').forEach(mark);
 document.addEventListener('click',function(e){var b=e.target.closest('.en');if(b&&!e.target.closest('a,button')&&ON){say(b.dataset.say,b)}});
 var tg=document.getElementById('tog');if(tg)tg.onclick=function(){ON=!ON;window.RIO_TTS_ON=ON;if(window.speechSynthesis)speechSynthesis.cancel();this.textContent=ON?'🔊 开':'🔇 关';this.classList.toggle('off',!ON)};
